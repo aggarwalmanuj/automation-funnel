@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
+import { ApplyModal } from "./components/ApplyModal";
+import { CookieConsent } from "./components/CookieConsent";
 import "./globals.css";
 
 const inter = Inter({
@@ -21,20 +23,20 @@ export const metadata: Metadata = {
     template: "%s · TetraNoodle Technologies",
   },
   description:
-    "Custom automation for founders and operators of $1M–$50M businesses. Diagnostic first, a private AI vault you own, and the human element. Apply for a diagnostic call with Manuj.",
+    "Harvard Business Review: founders spend 68% of their time on operational work instead of growth. A diagnostic-first, private AI operating system you own, built so the business runs without you at the center. Join the waitlist for a free Clarity Call with Manuj.",
   keywords: [
     "business automation",
     "operations automation",
-    "AI diagnostic",
+    "founder bottleneck",
     "private AI vault",
-    "process automation",
+    "AI operating system",
     "automation consulting",
   ],
   authors: [{ name: "TetraNoodle Technologies" }],
   openGraph: {
     title: "You can't hire your way out of being the bottleneck",
     description:
-      "Diagnostic-first automation for $1M–$50M operators — a private AI vault you own, plus the human element. Apply for a diagnostic call.",
+      "Founders spend 68% of their time on operational work, not growth. A diagnostic-first, private AI operating system you own. Join the waitlist for a free Clarity Call.",
     type: "website",
     siteName: "TetraNoodle Technologies",
     locale: "en_US",
@@ -43,7 +45,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "You can't hire your way out of being the bottleneck",
     description:
-      "Diagnostic-first automation for founders and operators of $1M–$50M businesses. The diagnosis is the product.",
+      "A diagnostic-first, private AI operating system you own, built so the business runs without you at the center. Join the waitlist.",
   },
   robots: { index: true, follow: true },
 };
@@ -83,6 +85,9 @@ export default function RootLayout({
           Skip to content
         </a>
         {children}
+        {/* Mounted once for every route so header/footer CTAs work site-wide */}
+        <ApplyModal />
+        <CookieConsent />
       </body>
     </html>
   );

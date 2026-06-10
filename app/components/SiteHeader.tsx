@@ -2,15 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import logo from "@/public/icons/bluelogo.png";
 import { ArrowRight } from "./icons";
 import { applyStore } from "./applyStore";
 
+// Absolute paths so the nav works from /privacy and /terms too.
 const NAV = [
-  { href: "#how", label: "How it works" },
-  { href: "#why", label: "Why us" },
-  { href: "#proof", label: "Case studies" },
-  { href: "#faq", label: "FAQ" },
+  { href: "/#process", label: "What you get" },
+  { href: "/#why", label: "Why us" },
+  { href: "/#proof", label: "Proof" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 /**
@@ -40,8 +42,8 @@ export function SiteHeader() {
         aria-label="Primary"
         className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-8"
       >
-        <a
-          href="#top"
+        <Link
+          href="/#top"
           className="flex items-center gap-2.5 rounded-lg py-1 pr-1 -ml-0.5"
         >
           <Image
@@ -56,18 +58,18 @@ export function SiteHeader() {
             TetraNoodle
             <span className="hidden sm:inline">&nbsp;Technologies</span>
           </span>
-          <span className="sr-only">— home</span>
-        </a>
+          <span className="sr-only">, home</span>
+        </Link>
 
         <ul className="hidden items-center gap-1 md:flex">
           {NAV.map((item) => (
             <li key={item.href}>
-              <a
+              <Link
                 href={item.href}
                 className="rounded-lg px-3 py-2 text-[0.875rem] font-medium text-muted transition-colors hover:text-foreground"
               >
                 {item.label}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
@@ -76,9 +78,9 @@ export function SiteHeader() {
           type="button"
           onClick={() => applyStore.open()}
           aria-haspopup="dialog"
-          className="btn-primary min-h-10! px-4! text-[0.875rem] group"
+          className="btn-primary min-h-10! px-4! text-[0.875rem] group whitespace-nowrap"
         >
-          <span>Apply now</span>
+          <span>Join the Waitlist</span>
           <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
         </button>
       </nav>

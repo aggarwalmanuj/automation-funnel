@@ -10,14 +10,14 @@ import {
 import { applyStore, useApplyOpen } from "./applyStore";
 import { ArrowRight, Check } from "./icons";
 
-/* TODO(handoff): POST these answers to your CRM / endpoint in submit().
-   Today it validates client-side and shows the confirmation state. */
+/* Paid "skip the line" Clarity Call, embedded inline (no Calendly widget.js:
+   the iframe alone gives us the same UI plus the postMessage events we need). */
+const CALENDLY_URL = "https://calendly.com/manuj/skip-the-waitlist";
 
 type Data = {
   revenue: string;
   problem: string;
   tried: string[];
-  urgency: string;
   firstName: string;
   business: string;
   email: string;
@@ -28,7 +28,6 @@ const EMPTY: Data = {
   revenue: "",
   problem: "",
   tried: [],
-  urgency: "",
   firstName: "",
   business: "",
   email: "",
@@ -47,16 +46,10 @@ const TRIED = [
   "Bought an AI tool or SaaS subscription",
   "Hired an agency or consultant",
   "Built something internally",
-  "Haven't tried anything yet",
-];
-const URGENCY = [
-  "This month",
-  "Within the next quarter",
-  "Sometime this year",
-  "Just exploring for now",
+  "Not yet",
 ];
 
-const TOTAL = 5;
+const TOTAL = 4;
 
 export function ApplyModal() {
   const isOpen = useApplyOpen();
@@ -64,8 +57,13 @@ export function ApplyModal() {
   const [data, setData] = useState<Data>(EMPTY);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [booking, setBooking] = useState(false);
+  const [booked, setBooked] = useState(false);
+  const [calendlyLoaded, setCalendlyLoaded] = useState(false);
 
   const dialogRef = useRef<HTMLDivElement>(null);
+  const saveChain = useRef<Promise<unknown>>(Promise.resolve());
   const headingRef = useRef<HTMLHeadingElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -116,6 +114,10 @@ export function ApplyModal() {
       setData(EMPTY);
       setError("");
       setDone(false);
+      setSubmitting(false);
+      setBooking(false);
+      setBooked(false);
+      setCalendlyLoaded(false);
     }, 250);
     return () => clearTimeout(t);
   }, [isOpen]);
@@ -123,21 +125,48 @@ export function ApplyModal() {
   // Move focus to the step heading on each step (announces to screen readers).
   useEffect(() => {
     if (isOpen) headingRef.current?.focus();
-  }, [step, isOpen, done]);
+  }, [step, isOpen, done, booking]);
+
+  // While the Calendly embed is showing, listen for its event_scheduled
+  // message and record the paid-call booking against this lead's email.
+  // Best-effort: Calendly enforces payment, this just captures the signal.
+  useEffect(() => {
+    if (!booking) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== "https://calendly.com") return;
+      const msg = e.data as {
+        event?: string;
+        payload?: { event?: { uri?: string }; invitee?: { uri?: string } };
+      };
+      if (msg?.event !== "calendly.event_scheduled") return;
+      setBooked(true);
+      void fetch("/api/waitlist/booking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: data.email,
+          eventUri: msg.payload?.event?.uri,
+          inviteeUri: msg.payload?.invitee?.uri,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [booking, data.email]);
 
   if (!isOpen) return null;
 
   const validate = (): boolean => {
-    if (step === 1 && !data.revenue) return fail("Pick a revenue range to continue.");
-    if (step === 2 && data.problem.trim().length < 3)
-      return fail("Tell us the one problem — a sentence is plenty.");
-    if (step === 4 && !data.urgency) return fail("Let us know your timeline.");
-    if (step === 5) {
+    if (step === 1) {
       if (!data.firstName.trim()) return fail("We'll need a first name.");
       if (!data.business.trim()) return fail("Add your business name.");
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email))
         return fail("Enter a valid email so we can reach you.");
     }
+    if (step === 2 && !data.revenue) return fail("Pick a revenue range to continue.");
+    if (step === 3 && data.problem.trim().length < 3)
+      return fail("Tell us the one problem. A sentence is plenty.");
     setError("");
     return true;
   };
@@ -147,21 +176,94 @@ export function ApplyModal() {
     return false;
   };
 
+  const payload = (stage: "partial" | "complete", completedStep: number) =>
+    JSON.stringify({
+      firstName: data.firstName,
+      business: data.business,
+      email: data.email,
+      phone: data.phone || undefined,
+      revenue: data.revenue || undefined,
+      problem: data.problem.trim() || undefined,
+      tried: data.tried,
+      stage,
+      step: completedStep,
+    });
+
+  // Best-effort progress save on every Continue — captures the lead the moment
+  // contact details are valid, so a half-finished form is still a follow-up.
+  // Never blocks or interrupts the user; the final submit carries everything.
+  // Saves are chained, not fired in parallel: two in-flight first saves for
+  // the same email would race the server-side existence check and create
+  // duplicate rows for one session.
+  const saveProgress = (completedStep: number) => {
+    const body = payload("partial", completedStep);
+    saveChain.current = saveChain.current
+      .then(() =>
+        fetch("/api/waitlist", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+          keepalive: true,
+        })
+      )
+      .catch(() => {});
+  };
+
   const next = () => {
     if (!validate()) return;
-    if (step < TOTAL) setStep((s) => s + 1);
+    if (step < TOTAL) {
+      saveProgress(step);
+      setStep((s) => s + 1);
+    }
   };
   const back = () => {
     setError("");
     if (step > 1) setStep((s) => s - 1);
   };
-  const submit = () => {
+  const submit = async () => {
     if (!validate()) return;
-    // TODO(handoff): send `data` to your endpoint here.
-    setDone(true);
+    setSubmitting(true);
+    setError("");
+    try {
+      // Let any in-flight progress save land first so the final submit
+      // updates that document instead of racing it.
+      await saveChain.current;
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload("complete", TOTAL),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        // 200 (already on the list) and 201 (new) are both success.
+        setDone(true);
+      } else if (res.status === 429) {
+        setError("Too many attempts. Please wait a moment and try again.");
+      } else if (res.status === 400) {
+        setError("Please check your details and try again.");
+      } else {
+        setError(
+          body?.error ||
+            "Something went wrong saving your submission. Please try again."
+        );
+      }
+    } catch {
+      setError("Network error. Please check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const pct = done ? 100 : (step / TOTAL) * 100;
+
+  // Prefill the lead's details so Calendly's form matches the waitlist doc.
+  const calendlySrc =
+    `${CALENDLY_URL}?embed_type=Inline&hide_gdpr_banner=1` +
+    `&embed_domain=${encodeURIComponent(
+      typeof window === "undefined" ? "" : window.location.host
+    )}` +
+    `&name=${encodeURIComponent(data.firstName)}` +
+    `&email=${encodeURIComponent(data.email)}`;
 
   return (
     <div
@@ -175,27 +277,22 @@ export function ApplyModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="dialog-pop mx-auto w-full max-w-xl rounded-2xl border border-border bg-surface-3 p-6 shadow-[var(--shadow-card-hover)] sm:p-9"
+        className={`dialog-pop mx-auto w-full ${
+          booking ? "max-w-2xl" : "max-w-xl"
+        } rounded-2xl border border-border bg-surface-3 p-6 shadow-[var(--shadow-card-hover)] sm:p-9`}
       >
-        <div className="flex items-center justify-between gap-4">
-          {/* Progress */}
-          <div
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(pct)}
-            aria-label="Application progress"
-          >
-            <div
-              className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
-              style={{ width: `${pct}%` }}
-            />
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-eyebrow text-accent">Waitlist</p>
+            <p className="mt-1.5 text-sm text-muted">
+              We review every submission personally and reach out when a spot
+              opens for your profile.
+            </p>
           </div>
           <button
             type="button"
             onClick={() => applyStore.close()}
-            aria-label="Close application"
+            aria-label="Close waitlist form"
             className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
           >
             <svg
@@ -213,7 +310,79 @@ export function ApplyModal() {
           </button>
         </div>
 
-        {done ? (
+        {/* Progress */}
+        <div
+          className="mt-6 h-1.5 overflow-hidden rounded-full bg-surface-2"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(pct)}
+          aria-label="Waitlist progress"
+        >
+          <div
+            className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+
+        {done && booking ? (
+          <div className="pt-2 dialog-step">
+            <h2
+              id={titleId}
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-title mt-4 outline-none"
+            >
+              Book your Clarity Call
+            </h2>
+            <p className="mt-2 text-sm text-muted">
+              Pick a time with Manuj below. Payment is handled by
+              Calendly&apos;s secure checkout.
+            </p>
+            <p
+              role="status"
+              aria-live="polite"
+              className={
+                booked
+                  ? "mt-3 rounded-xl bg-accent-soft px-4 py-3 text-sm font-medium text-accent"
+                  : "sr-only"
+              }
+            >
+              {booked
+                ? `You're booked. A confirmation is on its way to ${data.email}.`
+                : ""}
+            </p>
+            <div className="relative mt-4 overflow-hidden rounded-xl border border-border bg-surface-2">
+              {!calendlyLoaded && (
+                <p className="absolute inset-0 grid place-items-center text-sm text-subtle">
+                  Loading scheduler…
+                </p>
+              )}
+              <iframe
+                src={calendlySrc}
+                title="Book a paid Clarity Call with Manuj (Calendly)"
+                onLoad={() => setCalendlyLoaded(true)}
+                className="relative h-[min(660px,70dvh)] w-full"
+              />
+            </div>
+            <div className="mt-5 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setBooking(false)}
+                className="btn-ghost"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                onClick={() => applyStore.close()}
+                className="text-sm text-subtle underline-offset-4 transition-colors hover:text-foreground hover:underline"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        ) : done ? (
           <div className="py-8 text-center">
             <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent-soft text-accent">
               <Check className="h-7 w-7" />
@@ -224,18 +393,36 @@ export function ApplyModal() {
               tabIndex={-1}
               className="text-title mt-6 outline-none"
             >
-              Application received.
+              You&apos;re on the waitlist.
             </h2>
             <p className="text-pretty mx-auto mt-3 max-w-sm text-muted">
-              We review every application personally. You&apos;ll hear from us
-              within 48 hours either way — whether or not we think we&apos;re the
-              right fit.
+              We&apos;ll review your submission and reach out when a spot opens
+              for your profile. You&apos;ll hear from us either way, whether or
+              not we think we&apos;re the right fit.
             </p>
-            <p className="mt-5 text-sm italic text-subtle">Watch your inbox.</p>
+
+            {/* Skip the line — paid Clarity Call */}
+            <div className="mt-8 rounded-xl border border-border bg-surface-2 p-5 text-left">
+              <p className="text-eyebrow text-accent">Can&apos;t wait?</p>
+              <p className="text-pretty mt-2 text-sm text-muted">
+                If your situation is urgent, you can book a paid Clarity Call
+                and skip the queue: the same 30-minute session with Manuj,
+                available now.
+              </p>
+              <button
+                type="button"
+                onClick={() => setBooking(true)}
+                className="btn-ghost mt-4 w-full !border-accent-line text-accent"
+              >
+                Book a call now and skip the line
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => applyStore.close()}
-              className="btn-ghost mt-8"
+              className="mt-6 text-sm text-subtle underline-offset-4 transition-colors hover:text-foreground hover:underline"
             >
               Close
             </button>
@@ -250,7 +437,54 @@ export function ApplyModal() {
               <Field
                 titleId={titleId}
                 headingRef={headingRef}
+                title="First, who are we holding a spot for?"
+                hint="Takes about 60 seconds. You'll hear back within 48 hours, either way."
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="First name"
+                    required
+                    value={data.firstName}
+                    onChange={(v) => setData((d) => ({ ...d, firstName: v }))}
+                    autoComplete="given-name"
+                  />
+                  <Input
+                    label="Business name"
+                    required
+                    value={data.business}
+                    onChange={(v) => setData((d) => ({ ...d, business: v }))}
+                    autoComplete="organization"
+                  />
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Email"
+                      type="email"
+                      required
+                      value={data.email}
+                      onChange={(v) => setData((d) => ({ ...d, email: v }))}
+                      autoComplete="email"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Phone"
+                      type="tel"
+                      hint="Optional, flagged as higher priority"
+                      value={data.phone}
+                      onChange={(v) => setData((d) => ({ ...d, phone: v }))}
+                      autoComplete="tel"
+                    />
+                  </div>
+                </div>
+              </Field>
+            )}
+
+            {step === 2 && (
+              <Field
+                titleId={titleId}
+                headingRef={headingRef}
                 title="What's your business revenue range?"
+                hint="This helps us understand where you are and what's most relevant to build first."
               >
                 <RadioGroup
                   name="revenue"
@@ -265,11 +499,11 @@ export function ApplyModal() {
               </Field>
             )}
 
-            {step === 2 && (
+            {step === 3 && (
               <Field
                 titleId={titleId}
                 headingRef={headingRef}
-                title="What's the one operational problem costing you the most time or money right now?"
+                title="What's the one operational problem costing you the most right now?"
                 hint='Be specific. "I spend 8 hours a week chasing invoices" beats "we need to be more efficient."'
               >
                 <textarea
@@ -279,18 +513,18 @@ export function ApplyModal() {
                     setError("");
                   }}
                   rows={5}
-                  placeholder="Describe your one problem in your own words…"
+                  placeholder="Describe it in your own words…"
                   className="w-full resize-y rounded-xl border border-border bg-surface-2 px-4 py-3 text-[0.975rem] leading-relaxed text-foreground outline-none transition-colors placeholder:text-subtle focus-visible:border-accent"
                 />
               </Field>
             )}
 
-            {step === 3 && (
+            {step === 4 && (
               <Field
                 titleId={titleId}
                 headingRef={headingRef}
-                title="Have you already tried any of these?"
-                hint="Optional — check all that apply."
+                title="Last one: have you already tried to solve this?"
+                hint="Optional. Check all that apply."
               >
                 <fieldset className="grid gap-2.5">
                   <legend className="sr-only">What you&apos;ve tried</legend>
@@ -322,71 +556,6 @@ export function ApplyModal() {
               </Field>
             )}
 
-            {step === 4 && (
-              <Field
-                titleId={titleId}
-                headingRef={headingRef}
-                title="When are you looking to solve this?"
-              >
-                <RadioGroup
-                  name="urgency"
-                  legend="Timeline"
-                  options={URGENCY}
-                  value={data.urgency}
-                  onChange={(v) => {
-                    setData((d) => ({ ...d, urgency: v }));
-                    setError("");
-                  }}
-                />
-              </Field>
-            )}
-
-            {step === 5 && (
-              <Field
-                titleId={titleId}
-                headingRef={headingRef}
-                title="Last bit — how do we reach you?"
-                hint="We review every application personally. You'll hear back within 48 hours, either way."
-              >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Input
-                    label="First name"
-                    required
-                    value={data.firstName}
-                    onChange={(v) => setData((d) => ({ ...d, firstName: v }))}
-                    autoComplete="given-name"
-                  />
-                  <Input
-                    label="Business name"
-                    required
-                    value={data.business}
-                    onChange={(v) => setData((d) => ({ ...d, business: v }))}
-                    autoComplete="organization"
-                  />
-                  <div className="sm:col-span-2">
-                    <Input
-                      label="Email"
-                      type="email"
-                      required
-                      value={data.email}
-                      onChange={(v) => setData((d) => ({ ...d, email: v }))}
-                      autoComplete="email"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Input
-                      label="Phone"
-                      type="tel"
-                      hint="Optional — flagged as higher priority"
-                      value={data.phone}
-                      onChange={(v) => setData((d) => ({ ...d, phone: v }))}
-                      autoComplete="tel"
-                    />
-                  </div>
-                </div>
-              </Field>
-            )}
-
             <p
               role="alert"
               aria-live="assertive"
@@ -399,7 +568,12 @@ export function ApplyModal() {
 
             <div className="mt-7 flex items-center justify-between gap-3">
               {step > 1 ? (
-                <button type="button" onClick={back} className="btn-ghost">
+                <button
+                  type="button"
+                  onClick={back}
+                  disabled={submitting}
+                  className="btn-ghost disabled:opacity-60"
+                >
                   Back
                 </button>
               ) : (
@@ -411,8 +585,14 @@ export function ApplyModal() {
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
               ) : (
-                <button type="button" onClick={submit} className="btn-primary">
-                  Submit application
+                <button
+                  type="button"
+                  onClick={submit}
+                  disabled={submitting}
+                  aria-busy={submitting}
+                  className="btn-primary disabled:opacity-70"
+                >
+                  {submitting ? "Joining…" : "Join the Waitlist"}
                 </button>
               )}
             </div>

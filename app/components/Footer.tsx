@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import logo from "@/public/icons/bluelogo.png";
 import { ApplyButton } from "./ApplyButton";
 
@@ -21,8 +22,9 @@ export function Footer() {
               </span>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-muted text-pretty">
-              The diagnostic-first automation partner for $1M–$50M operators. One
-              expensive problem, gone — with code and infrastructure you keep.
+              Diagnostic-first automation for founders who&apos;ve become the
+              bottleneck. A private AI operating system you own, built so the
+              business runs without you holding it up.
             </p>
           </div>
 
@@ -30,28 +32,44 @@ export function Footer() {
             aria-label="Footer"
             className="flex flex-wrap items-center gap-x-6 gap-y-2"
           >
+            {/* Absolute paths so these work from /privacy and /terms too */}
             {[
-              { href: "#how", label: "How it works" },
-              { href: "#why", label: "Why us" },
-              { href: "#proof", label: "Case studies" },
-              { href: "#faq", label: "FAQ" },
+              { href: "/#process", label: "What you get" },
+              { href: "/#why", label: "Why us" },
+              { href: "/#proof", label: "Proof" },
+              { href: "/#waitlist", label: "How it works" },
+              { href: "/#faq", label: "FAQ" },
             ].map((item) => (
-              <a
+              <Link
                 key={item.href}
                 href={item.href}
                 className="text-sm text-muted transition-colors hover:text-foreground"
               >
                 {item.label}
-              </a>
+              </Link>
             ))}
             <ApplyButton className="text-sm font-medium text-accent transition-colors hover:text-accent-strong">
-              Apply now
+              Join the Waitlist
             </ApplyButton>
           </nav>
         </div>
 
         <div className="mt-10 flex flex-col gap-3 border-t border-border pt-6 text-xs text-subtle sm:flex-row sm:items-center sm:justify-between">
-          <p>© {2026} TetraNoodle Technologies. All rights reserved.</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <p>© {2026} TetraNoodle Technologies. All rights reserved.</p>
+            <Link
+              href="/privacy"
+              className="transition-colors hover:text-foreground"
+            >
+              Privacy
+            </Link>
+            <Link
+              href="/terms"
+              className="transition-colors hover:text-foreground"
+            >
+              Terms
+            </Link>
+          </div>
           <p className="font-mono tracking-tight">
             4 US Patents · Mensa Research Journal · 30 Years · 4 Continents
           </p>

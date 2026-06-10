@@ -2,24 +2,24 @@ import { Chevron } from "./icons";
 
 const FAQS = [
   {
-    q: "What's the difference between you and an AI agency?",
-    a: "An agency starts by building. We start by diagnosing. Most six-figure AI mistakes happen because someone built the wrong thing first. We map your operation, find the one process where automation actually pays back, and only then build it — so you're never betting on a guess.",
+    q: "What's the difference between you and another AI vendor?",
+    a: "A vendor starts by building. We start by naming what's running underneath: the pattern that keeps the founder at the center of every decision. Most six-figure AI projects fail not because the technology failed, but because the wrong thing got built first. We diagnose before we build.",
   },
   {
-    q: "Where does our data live — and do we own the code?",
-    a: "Everything runs inside a private AI vault on your infrastructure and your accounts. Your data, your operation, and your customer information never sit on someone else's server or train someone else's model. When we hand over, you own the system, the code, and the keys — no lock-in.",
+    q: "Where does our data live, and do we own it?",
+    a: "Everything runs inside a private AI vault on infrastructure you own. Your data, your operation, and your client information never sit on someone else's server or train someone else's model, and there's no offshore team with access. When we hand over, you own the system and the keys.",
   },
   {
-    q: "What happens on the Diagnostic Call?",
-    a: "About 30 minutes with Manuj. He maps your operation, surfaces the highest-ROI, lowest-risk opportunity, and tells you plainly whether there's one worth pursuing. You leave with a clear plan you can act on — with us or without us.",
+    q: "What happens on the Clarity Call?",
+    a: "About 30 minutes with Manuj. He maps what's been running underneath the operational problem and shows you what's actually there. The first call is free, so you understand the situation before you commit to anything.",
   },
   {
-    q: "What is the four-week protocol — the “human element”?",
-    a: "It's the part nobody else offers. Alongside the build, we run a structured four-week protocol that embeds the system into how your team actually works — so automation becomes a change in how the business runs, not just another tool you bought and forgot.",
+    q: "What is the four-week protocol, the “human” part?",
+    a: "It's the piece no generic automation vendor offers. Alongside the build, a structured four-week protocol embeds the system into how you and your team actually work, so it holds instead of being three weeks of enthusiasm and then collapse back to you doing everything.",
   },
   {
-    q: "Will I be sold something at the end?",
-    a: "No pitch unless we both think there's a clear fit. If the honest answer is that you don't need us yet, we'll tell you. We review every application personally and would rather be the people who told you the truth than the ones who sold you the wrong project.",
+    q: "I've joined the waitlist. What happens next?",
+    a: "We read every submission ourselves and onboard in waves, so you'll hear back within 48 hours either way: a spot on Manuj's calendar, or an honest no and where else to look. If your situation is urgent, you can book a paid Clarity Call to skip the queue.",
   },
 ];
 
