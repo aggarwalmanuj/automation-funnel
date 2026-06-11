@@ -25,6 +25,23 @@ const COLUMNS: { header: string; get: (e: WaitlistDocument) => string }[] = [
   { header: "paidCallInviteeUri", get: (e) => e.paidCallInviteeUri ?? "" },
   { header: "updatedAt", get: (e) => e.updatedAt ?? "" },
   { header: "source", get: (e) => e.source ?? "" },
+  { header: "utmSource", get: (e) => e.attribution?.utmSource ?? "" },
+  { header: "utmMedium", get: (e) => e.attribution?.utmMedium ?? "" },
+  { header: "utmCampaign", get: (e) => e.attribution?.utmCampaign ?? "" },
+  { header: "utmTerm", get: (e) => e.attribution?.utmTerm ?? "" },
+  { header: "utmContent", get: (e) => e.attribution?.utmContent ?? "" },
+  { header: "fbclid", get: (e) => e.attribution?.fbclid ?? "" },
+  { header: "gclid", get: (e) => e.attribution?.gclid ?? "" },
+  { header: "referrer", get: (e) => e.attribution?.referrer ?? "" },
+  { header: "landingPage", get: (e) => e.attribution?.landingPage ?? "" },
+  {
+    header: "posthogSessionId",
+    get: (e) => e.attribution?.posthogSessionId ?? "",
+  },
+  {
+    header: "posthogDistinctId",
+    get: (e) => e.attribution?.posthogDistinctId ?? "",
+  },
   { header: "id", get: (e) => e.id },
 ];
 

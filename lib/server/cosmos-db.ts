@@ -136,6 +136,8 @@ export async function upsertWaitlistEntry(
       status,
       lastStep:
         Math.max(existing.lastStep ?? 0, input.lastStep ?? 0) || undefined,
+      // First touch wins; only fill in when the earlier save had none.
+      attribution: existing.attribution ?? input.attribution,
       updatedAt: now,
     };
     await container.item(existing.id, email).replace(merged);
@@ -154,6 +156,7 @@ export async function upsertWaitlistEntry(
     createdAt: now,
     updatedAt: now,
     source: clip(input.source, 500),
+    attribution: input.attribution,
   };
   try {
     await container.items.create(doc);
@@ -278,6 +281,7 @@ export async function dedupeWaitlistEntries(): Promise<{
       merged.paidCallEventUri = merged.paidCallEventUri ?? d.paidCallEventUri;
       merged.paidCallInviteeUri =
         merged.paidCallInviteeUri ?? d.paidCallInviteeUri;
+      merged.attribution = merged.attribution ?? d.attribution;
     }
     merged.updatedAt = new Date().toISOString();
 

@@ -28,6 +28,22 @@ export const waitlistFormSchema = z.object({
   stage: z.enum(["partial", "complete"]).default("complete"),
   /** Form step the lead just completed (for sales follow-up context). */
   step: z.number().int().min(1).max(10).optional(),
+  /** Client-captured marketing attribution + PostHog ids (lib/attribution). */
+  attribution: z
+    .object({
+      landingPage: optionalText(500),
+      referrer: optionalText(500),
+      utmSource: optionalText(200),
+      utmMedium: optionalText(200),
+      utmCampaign: optionalText(200),
+      utmTerm: optionalText(200),
+      utmContent: optionalText(200),
+      fbclid: optionalText(200),
+      gclid: optionalText(200),
+      posthogSessionId: optionalText(100),
+      posthogDistinctId: optionalText(100),
+    })
+    .optional(),
 });
 
 export type WaitlistFormInput = z.infer<typeof waitlistFormSchema>;
@@ -66,5 +82,6 @@ export function toWaitlistInput(
     status: form.stage,
     lastStep: form.step,
     source,
+    attribution: form.attribution,
   };
 }

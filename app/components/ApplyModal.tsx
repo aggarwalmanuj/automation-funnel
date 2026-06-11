@@ -9,6 +9,8 @@ import {
 } from "react";
 import { applyStore, useApplyOpen } from "./applyStore";
 import { ArrowRight, Check } from "./icons";
+import { trackCustom, trackWhenReady } from "@/lib/fbpixel";
+import { getLeadAttribution, phCapture, phIdentify } from "@/lib/attribution";
 
 /* Paid "skip the line" Clarity Call, embedded inline (no Calendly widget.js:
    the iframe alone gives us the same UI plus the postMessage events we need). */
@@ -67,6 +69,13 @@ export function ApplyModal() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+
+  // Funnel signal: the visitor showed intent by opening the form.
+  useEffect(() => {
+    if (!isOpen) return;
+    trackCustom("WaitlistOpened");
+    phCapture("waitlist_opened");
+  }, [isOpen]);
 
   // Lock scroll, trap focus, handle ESC + Tab while open.
   useEffect(() => {
@@ -140,6 +149,11 @@ export function ApplyModal() {
       };
       if (msg?.event !== "calendly.event_scheduled") return;
       setBooked(true);
+      // Payment is enforced by Calendly at booking time, so a booking is the
+      // paid conversion. Price lives in Calendly, hence no value/currency.
+      trackWhenReady("Schedule", { content_name: "clarity-call" });
+      trackCustom("PaidCallBooked");
+      phCapture("clarity_call_booked");
       void fetch("/api/waitlist/booking", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -187,6 +201,9 @@ export function ApplyModal() {
       tried: data.tried,
       stage,
       step: completedStep,
+      // UTM/referrer first-touch + PostHog session/distinct ids, so the
+      // admin panel shows where the lead came from and links to the replay.
+      attribution: getLeadAttribution(),
     });
 
   // Best-effort progress save on every Continue — captures the lead the moment
@@ -213,6 +230,8 @@ export function ApplyModal() {
     if (!validate()) return;
     if (step < TOTAL) {
       saveProgress(step);
+      trackCustom("WaitlistStepCompleted", { step });
+      phCapture("waitlist_step_completed", { step });
       setStep((s) => s + 1);
     }
   };
@@ -237,6 +256,13 @@ export function ApplyModal() {
       if (res.ok) {
         // 200 (already on the list) and 201 (new) are both success.
         setDone(true);
+        trackWhenReady("Lead", { content_name: "waitlist" });
+        trackCustom("WaitlistJoined", { revenue: data.revenue });
+        phCapture("waitlist_submitted", { revenue: data.revenue });
+        phIdentify(data.email, {
+          name: data.firstName,
+          company: data.business,
+        });
       } else if (res.status === 429) {
         setError("Too many attempts. Please wait a moment and try again.");
       } else if (res.status === 400) {
@@ -411,7 +437,13 @@ export function ApplyModal() {
               </p>
               <button
                 type="button"
-                onClick={() => setBooking(true)}
+                onClick={() => {
+                  setBooking(true);
+                  trackWhenReady("InitiateCheckout", {
+                    content_name: "clarity-call",
+                  });
+                  phCapture("clarity_call_booking_opened");
+                }}
                 className="btn-ghost mt-4 w-full !border-accent-line text-accent"
               >
                 Book a call now and skip the line

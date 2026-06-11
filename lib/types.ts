@@ -10,6 +10,30 @@
  */
 export type WaitlistStatus = "partial" | "complete";
 
+/**
+ * Marketing/session metadata captured client-side and stored with the lead so
+ * the admin panel can answer "where did this signup come from?" and jump to
+ * the matching PostHog session replay. First touch wins — see lib/attribution.
+ */
+export type WaitlistAttribution = {
+  /** Full URL of the first page the visitor landed on. */
+  landingPage?: string;
+  /** document.referrer at first touch. */
+  referrer?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  utmTerm?: string;
+  utmContent?: string;
+  /** Meta / Google click ids, when present in the landing URL. */
+  fbclid?: string;
+  gclid?: string;
+  /** PostHog session id at submit time — links the row to a session replay. */
+  posthogSessionId?: string;
+  /** PostHog distinct id — links the row to a PostHog person. */
+  posthogDistinctId?: string;
+};
+
 export type WaitlistDocument = {
   id: string;
   /** First name from the form. */
@@ -44,6 +68,8 @@ export type WaitlistDocument = {
   paidCallInviteeUri?: string;
   /** Optional referrer/utm captured server-side. */
   source?: string;
+  /** Client-side attribution (UTM, referrer, PostHog ids). First touch wins. */
+  attribution?: WaitlistAttribution;
 };
 
 /** Input accepted by upsertWaitlistEntry (already mapped from the form). */
@@ -58,6 +84,7 @@ export type WaitlistInput = {
   status?: WaitlistStatus;
   lastStep?: number;
   source?: string;
+  attribution?: WaitlistAttribution;
 };
 
 export type WaitlistPage = {

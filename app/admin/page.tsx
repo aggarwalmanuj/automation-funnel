@@ -433,7 +433,7 @@ export default function AdminPage() {
                       </time>
                     </div>
 
-                    {(e.reason || e.revenue || (e.tried && e.tried.length > 0) || e.phone || e.paidCallBookedAt) && (
+                    {(e.reason || e.revenue || (e.tried && e.tried.length > 0) || e.phone || e.paidCallBookedAt || e.attribution || e.source) && (
                       <div className="mt-2">
                         <button
                           onClick={() => toggleRow(e.id)}
@@ -461,6 +461,43 @@ export default function AdminPage() {
                               }
                             />
                             <Detail label="Problem" value={e.reason} wrap />
+                            <Detail
+                              label="UTM"
+                              value={
+                                e.attribution &&
+                                (e.attribution.utmSource ||
+                                  e.attribution.utmMedium ||
+                                  e.attribution.utmCampaign)
+                                  ? [
+                                      e.attribution.utmSource,
+                                      e.attribution.utmMedium,
+                                      e.attribution.utmCampaign,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" / ")
+                                  : undefined
+                              }
+                            />
+                            <Detail
+                              label="Referrer"
+                              value={e.attribution?.referrer ?? e.source}
+                              wrap
+                            />
+                            <Detail
+                              label="Landed on"
+                              value={e.attribution?.landingPage}
+                              wrap
+                            />
+                            <Detail
+                              label="PH session"
+                              value={e.attribution?.posthogSessionId}
+                              wrap
+                            />
+                            <Detail
+                              label="PH person"
+                              value={e.attribution?.posthogDistinctId}
+                              wrap
+                            />
                           </dl>
                         )}
                       </div>
