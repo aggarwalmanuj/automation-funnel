@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import { ApplyModal } from "./components/ApplyModal";
 import { CookieConsent } from "./components/CookieConsent";
 import { FacebookPixelTracker } from "@/components/facebook-pixel";
@@ -132,6 +133,7 @@ fbq('track', 'PageView');`}
         {/* Mounted once for every route so header/footer CTAs work site-wide */}
         <ApplyModal />
         <CookieConsent />
+        <Analytics />
       </body>
     </html>
   );
