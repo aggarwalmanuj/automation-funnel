@@ -256,6 +256,17 @@ export function ApplyModal() {
       if (res.ok) {
         // 200 (already on the list) and 201 (new) are both success.
         setDone(true);
+        // Standard Meta conversion events fired the moment the "You're on the
+        // list" success state shows. CompleteRegistration is what the ad
+        // campaign optimizes toward, so it must fire here for Meta to count
+        // signups and optimize delivery toward people who actually convert.
+        // status:"completed" is Meta's documented registration param. New (201)
+        // vs. already-on-list (200) is passed so duplicate joins are visible.
+        trackWhenReady("CompleteRegistration", {
+          content_name: "waitlist",
+          status: "completed",
+          registration_status: res.status === 201 ? "new" : "existing",
+        });
         trackWhenReady("Lead", { content_name: "waitlist" });
         trackCustom("WaitlistJoined", { revenue: data.revenue });
         phCapture("waitlist_submitted", { revenue: data.revenue });
